@@ -2,42 +2,50 @@
 
 An AI-powered customer intelligence platform that connects MongoDB data to a FastAPI backend and a React dashboard. It provides customer analytics, lead prioritization, and an AI assistant for business insights.
 
+## Overview
+
+The application reads customer records from MongoDB and exposes them through a FastAPI REST API. A React (Vite) dashboard consumes the API to show analytics, priority leads, and an AI assistant that answers business questions using only the relevant customer data.
+
+The architecture is modular: new data sources (e.g. Salesforce, HubSpot) can be added as services without rewriting the analytics or AI logic.
+
 ## Architecture
 
 ```
-                   DATA SOURCES
-                        │
-        ┌───────────────┼────────────────┐
-        ↓               ↓                ↓
-     MongoDB        Salesforce        HubSpot
-        │               │                │
-        └───────────────┼────────────────┘
-                        ↓
-                   Data Layer
-                        ↓
-                     FastAPI
-                        ↓
-                 AI / Analytics
-                        ↓
-                  React Dashboard
+            DATA SOURCES
+                  |
+    +-------------+-------------+
+    |             |             |
+  MongoDB    Salesforce      HubSpot
+    |             |             |
+    +-------------+-------------+
+                  |
+            Data Layer
+                  |
+               FastAPI
+                  |
+           AI / Analytics
+                  |
+          React Dashboard
 ```
 
-Currently, the application uses **MongoDB** as the sole data source. The architecture is structured so Salesforce and HubSpot integrations can be added later without rewriting the project.
+Currently MongoDB is the sole data source; Salesforce and HubSpot are planned.
 
 ## Tech Stack
 
-- **Backend:** Python, FastAPI, PyMongo, Pydantic, python-dotenv
-- **Frontend:** React, Vite, Axios, Recharts
+- **Backend:** Python, FastAPI, PyMongo, Pydantic, python-dotenv, httpx
+- **Frontend:** React 18, Vite, Axios, Recharts, Tailwind CSS
 - **Database:** MongoDB
 - **AI:** OpenAI-compatible LLM API
 
 ## Project Structure
 
 ```
-C:\projects\Python\ai-customer-assist
+ai-customer-assist/
 ├── Agent.md
+├── README.md
+├── .gitignore
 ├── backend/
-│   ├── .env
+│   ├── .env.example
 │   ├── .gitignore
 │   ├── requirements.txt
 │   └── app/
@@ -60,10 +68,7 @@ C:\projects\Python\ai-customer-assist
     └── src/
         ├── main.jsx
         ├── App.jsx
-        ├── App.css
-        ├── index.css
-        ├── services/
-        │   └── api.js
+        ├── services/api.js
         └── components/
             ├── Dashboard.jsx
             ├── StatsCards.jsx
@@ -89,11 +94,13 @@ The application connects to an existing MongoDB database:
 | `company` | string | Company name |
 | `email` | string | Email address |
 | `industry` | string | Industry category |
-| `status` | string | Lead/Won/Lost/Qualified/etc |
+| `status` | string | Lead / Won / Lost / Qualified / etc. |
 | `deal_value` | number | Deal value in currency |
 | `last_contact` | string | Last contact date |
 
 ## Environment Variables
+
+Copy `backend/.env.example` to `backend/.env` and fill in your values.
 
 ### Backend (`backend/.env`)
 
@@ -131,59 +138,65 @@ npm install
 
 ## Running the Application
 
-### Start MongoDB
+### 1. Start MongoDB
 
-Ensure MongoDB is running locally on port 27017.
+Ensure MongoDB is running locally on port `27017`.
 
-### Start FastAPI Backend
+### 2. Start the FastAPI Backend
 
 ```bash
 cd backend
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-API available at: `http://localhost:8000`
-Interactive docs at: `http://localhost:8000/docs`
+- API: `http://localhost:8000`
+- Interactive docs: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/health`
 
-### Start React Frontend
+### 3. Start the React Frontend
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-Dashboard available at: `http://localhost:5173`
+Dashboard: `http://localhost:5173`
 
-## Available API Endpoints
+> The Vite dev server proxies `/api` requests to `http://localhost:8000`.
+
+## API Endpoints
+
+All endpoints are prefixed with `/api`.
 
 ### Customers
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/customers` | List customers with pagination and filters |
-| GET | `/customers/{id}` | Get a single customer by ID |
+| GET | `/api/customers` | List customers with pagination and filters |
+| GET | `/api/customers/{id}` | Get a single customer by ID |
 
-**Query Parameters for `/customers`:**
+**Query Parameters for `/api/customers`:**
 - `page` (default: 1)
 - `limit` (default: 20, max: 100)
 - `status` (optional filter)
 - `industry` (optional filter)
-- `search` (optional, searches name, company, email)
+- `search` (optional; searches name, company, email)
 
 ### Analytics
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/analytics/overview` | Customer analytics overview |
-| GET | `/analytics/priorities` | Customer priority scoring |
+| GET | `/api/analytics/overview` | Customer analytics overview |
+| GET | `/api/analytics/priorities` | Customer priority scoring |
 
 ### AI Assistant
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/ai/ask` | Ask the AI assistant about customers |
+| POST | `/api/ai/ask` | Ask the AI assistant about customers |
 
 **Request Body:**
+
 ```json
 {
   "question": "Which customers should our sales team contact first?"
@@ -204,7 +217,7 @@ Dashboard available at: `http://localhost:5173`
 
 ## Customer Prioritization
 
-The `/analytics/priorities` endpoint calculates a priority score (0-100) based on:
+The `/api/analytics/priorities` endpoint calculates a priority score (0-100) based on:
 
 - **Deal value** (up to 40 points)
 - **Status** (up to 25 points: Won, Negotiation, Qualified, etc.)
@@ -218,21 +231,21 @@ Priority levels:
 ## Security and Reliability
 
 - `.env` for all secrets (never hardcoded)
-- `.gitignore` excludes sensitive files
+- `.gitignore` excludes sensitive files and build artifacts
 - Input validation using Pydantic models
 - Proper HTTP status codes
 - MongoDB connection error handling
-- CORS configured for React frontend only
-- LLM API key never exposed to frontend
+- CORS configured for the React frontend origins only
+- LLM API key never exposed to the frontend
 
 ## Future Salesforce/HubSpot Integration
 
 To add a new data source:
 
-1. Create a new service in `backend/app/services/` (e.g., `salesforce_service.py`)
-2. Implement the same interface methods as `customer_service.py`
-3. Add new routes in `backend/app/routes/` or extend existing ones
-4. Update `backend/app/database.py` to support multiple data sources
+1. Create a new service in `backend/app/services/` (e.g. `salesforce_service.py`).
+2. Implement the same interface methods as `customer_service.py`.
+3. Add new routes in `backend/app/routes/` or extend existing ones.
+4. Update `backend/app/database.py` to support multiple data sources.
 
 The modular service architecture ensures the core analytics and AI logic remains unchanged when new data sources are added.
 
@@ -241,31 +254,31 @@ The modular service architecture ensures the core analytics and AI logic remains
 ### Get customers with pagination
 
 ```bash
-curl "http://localhost:8000/customers?page=1&limit=20"
+curl "http://localhost:8000/api/customers?page=1&limit=20"
 ```
 
 ### Filter by status
 
 ```bash
-curl "http://localhost:8000/customers?status=Won"
+curl "http://localhost:8000/api/customers?status=Won"
 ```
 
 ### Search customers
 
 ```bash
-curl "http://localhost:8000/customers?search=amber"
+curl "http://localhost:8000/api/customers?search=amber"
 ```
 
 ### Get analytics overview
 
 ```bash
-curl "http://localhost:8000/analytics/overview"
+curl "http://localhost:8000/api/analytics/overview"
 ```
 
 ### Ask the AI assistant
 
 ```bash
-curl -X POST "http://localhost:8000/ai/ask" \
+curl -X POST "http://localhost:8000/api/ai/ask" \
   -H "Content-Type: application/json" \
   -d '{"question": "Give me three sales recommendations based on our data"}'
 ```
